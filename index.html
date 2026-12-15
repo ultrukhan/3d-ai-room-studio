@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D AI Room Studio — Single-Photo RGB-D &amp; Object Placement</title>
+  <style>
+    :root {
+      --bg: #0c0f16;
+      --panel: #141923;
+      --panel-alt: #1b2230;
+      --border: #283246;
+      --text: #e6ecf7;
+      --muted: #8f9bb3;
+      --accent: #4f8cff;
+      --accent-hover: #6ca0ff;
+      --success: #2dd4bf;
+      --danger: #f87171;
+      --radius: 10px;
+      --sidebar-w: 340px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .app {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      height: 100%;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+      transition: transform 0.25s ease;
+    }
+
+    .sidebar-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .brand span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field label, .field-row label {
+      font-size: 12px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .val-badge {
+      font-size: 11px;
+      color: var(--accent-hover);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 7px 8px;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      margin-right: 8px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 0;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn.active {
+      background: rgba(79, 140, 255, 0.2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.success-active {
+      background: rgba(45, 212, 191, 0.2);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .url-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .url-row input {
+      flex: 1;
+    }
+
+    .url-row .btn {
+      flex: 0 0 auto;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .viewport-wrap {
+      flex: 1;
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #192233 0%, #090c12 100%);
+    }
+
+    #viewport {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(20, 25, 35, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .hud-btn {
+      background: rgba(20, 25, 35, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .hotkeys {
+      background: rgba(20, 25, 35, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hotkeys kbd {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 10px;
+      margin: 0 2px;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 52px;
+      right: 16px;
+      max-width: 340px;
+      background: rgba(20, 25, 35, 0.96);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.error {
+      border-left-color: var(--danger);
+    }
+
+    .drop-overlay {
+      position: absolute;
+      inset: 12px;
+      border: 2px dashed var(--accent);
+      background: rgba(79, 140, 255, 0.12);
+      border-radius: 14px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .drop-overlay.active {
+      display: flex;
+    }
+
+    .mobile-toggle {
+      display: none;
+    }
+
+    @media (max-width: 820px) {
+      .sidebar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.55);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .mobile-toggle {
+        display: inline-flex;
+      }
+
+      .hotkeys {
+        display: none;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <h1>3D AI Room Studio</h1>
+          <span>RGB-D Reconstruction + Object Replacement</span>
+        </div>
+        <button class="hud-btn mobile-toggle" id="closeSidebarBtn" type="button">✕</button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="card">
+          <div class="card-title">
+            <span>1. 3D Room Scene</span>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn primary" id="officeDemoBtn" type="button">Office Example</button>
+            <button class="btn" id="demoBtn" type="button">Synthetic Demo</button>
+          </div>
+
+          <div class="tabs">
+            <button class="tab-btn active" id="tabRgbdBtn" type="button">RGB + Depth</button>
+            <button class="tab-btn" id="tabRoomGlbBtn" type="button">Ready .GLB</button>
+          </div>
+
+          <div id="rgbdControls" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="field">
+              <label for="rgbInput">Clean RGB (photo without old object)</label>
+              <input type="file" id="rgbInput" accept="image/*" />
+            </div>
+
+            <div class="field">
+              <label for="depthInput">Depth Map (clean background depth)</label>
+              <input type="file" id="depthInput" accept="image/*" />
+            </div>
+
+            <div class="field">
+              <label for="origDepthInput">Original Depth (with old object, optional)</label>
+              <input type="file" id="origDepthInput" accept="image/*" />
+            </div>
+
+            <div class="field">
+              <label for="normalInput">Normal Map (3D normals, for horizon leveling)</label>
+              <input type="file" id="normalInput" accept="image/*" />
+            </div>
+
+            <button class="btn hidden" id="autoPlaceFromDiffBtn" type="button">Auto-Place at Removed Object</button>
+
+            <div class="field">
+              <label for="depthMode">Depth Map Format</label>
+              <select id="depthMode">
+                <option value="nano_banana_3">Nano Banana 3 (7-edge RGB, meters)</option>
+                <option value="grayscale_near_white">Grayscale: bright = near (Depth Pro / Anything)</option>
+                <option value="grayscale_far_white">Grayscale: dark = near (linear)</option>
+              </select>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="invertDepth" />
+              <span>Invert Depth</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="alignFloorToggle" checked />
+              <span>Align Floor to Horizon</span>
+            </label>
+            <p class="hint hidden" id="tiltInfo"></p>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="staticModeToggle" checked />
+              <span>Static Photo Mode (±3° max)</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="cleanBackdropToggle" checked />
+              <span>Clean 2D Backdrop (fill depth gaps)</span>
+            </label>
+
+            <div class="field">
+              <div class="field-row">
+                <label for="fovSlider">Camera FOV</label>
+                <span class="val-badge" id="fovVal">55°</span>
+              </div>
+              <input type="range" id="fovSlider" min="30" max="90" step="1" value="55" />
+            </div>
+
+            <div id="nb3DepthControls" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="field">
+                <div class="field-row">
+                  <label for="nb3ScaleSlider">NB3 Scale</label>
+                  <span class="val-badge" id="nb3ScaleVal">10.0 m</span>
+                </div>
+                <input type="range" id="nb3ScaleSlider" min="2" max="25" step="0.5" value="10.0" />
+              </div>
+
+              <div class="field">
+                <div class="field-row">
+                  <label for="clipZSlider">Max Z Clip</label>
+                  <span class="val-badge" id="clipZVal">25 m</span>
+                </div>
+                <input type="range" id="clipZSlider" min="4" max="150" step="1" value="25" />
+              </div>
+            </div>
+
+            <div id="grayscaleDepthRange" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="field">
+                <div class="field-row">
+                  <label for="minDepthSlider">Min Depth</label>
+                  <span class="val-badge" id="minDepthVal">0.8 m</span>
+                </div>
+                <input type="range" id="minDepthSlider" min="0.3" max="5.0" step="0.1" value="0.8" />
+              </div>
+
+              <div class="field">
+                <div class="field-row">
+                  <label for="maxDepthSlider">Max Depth</label>
+                  <span class="val-badge" id="maxDepthVal">8.0 m</span>
+                </div>
+                <input type="range" id="maxDepthSlider" min="2.0" max="30.0" step="0.5" value="8.0" />
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <label for="tearSlider">Edge Tear Cut</label>
+                <span class="val-badge" id="tearVal">0.12</span>
+              </div>
+              <input type="range" id="tearSlider" min="0.02" max="0.50" step="0.01" value="0.12" />
+            </div>
+
+            <div class="field">
+              <label for="gridRes">Grid Resolution</label>
+              <select id="gridRes">
+                <option value="128">128 (fast)</option>
+                <option value="256" selected>256 (balanced)</option>
+                <option value="384">384 (detailed)</option>
+              </select>
+            </div>
+
+            <div class="tabs">
+              <button class="tab-btn active" id="viewMeshBtn" type="button">Mesh</button>
+              <button class="tab-btn" id="viewPointsBtn" type="button">Point Cloud</button>
+            </div>
+
+            <div class="field hidden" id="pointSizeField">
+              <div class="field-row">
+                <label for="pointSizeSlider">Point Size</label>
+                <span class="val-badge" id="pointSizeVal">0.025</span>
+              </div>
+              <input type="range" id="pointSizeSlider" min="0.005" max="0.08" step="0.005" value="0.025" />
+            </div>
+          </div>
+
+          <div id="roomGlbControls" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="field">
+              <label for="roomGlbInput">Room 3D Mesh (.glb / .gltf)</label>
+              <input type="file" id="roomGlbInput" accept=".glb,.gltf" />
+            </div>
+            <p class="hint">Works with exports from MoGe or Apple Depth Pro Hugging Face Space.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>2. Replacement 3D Object</span>
+          </div>
+
+          <div class="field">
+            <label for="itemGlbInput">Model File (.glb / .gltf)</label>
+            <input type="file" id="itemGlbInput" accept=".glb,.gltf" />
+          </div>
+
+          <div class="field">
+            <label for="itemUrlInput">Product URL (IKEA / store / .glb)</label>
+            <div class="url-row">
+              <input type="text" id="itemUrlInput" placeholder="https://www.ikea.com/... or https://.../model.glb" />
+              <button class="btn primary" id="loadUrlBtn" type="button">Load</button>
+            </div>
+            <p class="hint">You can also drag &amp; drop a .glb file onto the scene. Static hosting supports .glb files and direct .glb links; store page links require the optional Python backend (server.py).</p>
+            <p class="hint hidden" id="productInfo"></p>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn active" id="modeTranslateBtn" type="button">Move (W)</button>
+            <button class="btn" id="modeRotateBtn" type="button">Rotate (E)</button>
+            <button class="btn" id="modeScaleBtn" type="button">Scale (R)</button>
+          </div>
+
+          <button class="btn" id="placeModeBtn" type="button">Click Scene to Place</button>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="itemHeightSlider">Object Height</label>
+              <span class="val-badge" id="itemHeightVal">0.90 m</span>
+            </div>
+            <input type="range" id="itemHeightSlider" min="0.2" max="3.5" step="0.05" value="0.90" />
+          </div>
+
+          <div class="btn-row">
+            <button class="btn" id="toggleGizmoBtn" type="button">Hide Gizmo</button>
+            <button class="btn" id="resetItemBtn" type="button">Reset Position</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>3. Lighting, Shadows &amp; Camera</span>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="lightAzSlider">Light Azimuth</label>
+              <span class="val-badge" id="lightAzVal">35°</span>
+            </div>
+            <input type="range" id="lightAzSlider" min="-180" max="180" step="5" value="35" />
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="lightElSlider">Light Elevation</label>
+              <span class="val-badge" id="lightElVal">55°</span>
+            </div>
+            <input type="range" id="lightElSlider" min="10" max="88" step="2" value="55" />
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="shadowOpacitySlider">Shadow Opacity</label>
+              <span class="val-badge" id="shadowOpacityVal">0.38</span>
+            </div>
+            <input type="range" id="shadowOpacitySlider" min="0" max="0.85" step="0.02" value="0.38" />
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="shadowCatcherToggle" checked />
+            <span>Show Floor Shadow</span>
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <main class="viewport-wrap" id="viewportWrap">
+      <canvas id="viewport"></canvas>
+
+      <div class="hud-top">
+        <div class="hud-group">
+          <button class="hud-btn mobile-toggle" id="openSidebarBtn" type="button">☰ Panel</button>
+          <div class="pill">
+            <span class="dot"></span>
+            <span id="statusText">Demo scene ready</span>
+          </div>
+        </div>
+        <div class="hud-group">
+          <button class="hud-btn" id="photoViewBtn" type="button">Photo View</button>
+          <button class="hud-btn" id="exportPngBtn" type="button">Export PNG</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="hotkeys">
+          <kbd>LMB</kbd> orbit
+          <kbd>RMB</kbd> pan
+          <kbd>Scroll</kbd> zoom
+          <kbd>W</kbd> move
+          <kbd>E</kbd> rotate
+          <kbd>R</kbd> scale
+          <kbd>Esc</kbd> cancel click
+        </div>
+      </div>
+
+      <div class="drop-overlay" id="dropOverlay">Drop a .GLB / .GLTF file to add it to the scene</div>
+      <div class="toast" id="toast"></div>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { TransformControls } from "three/addons/controls/TransformControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+
+    const canvas = document.getElementById("viewport");
+    const viewportWrap = document.getElementById("viewportWrap");
+    const sidebar = document.getElementById("sidebar");
+    const statusText = document.getElementById("statusText");
+    const toastEl = document.getElementById("toast");
+    const dropOverlay = document.getElementById("dropOverlay");
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0e14);
+
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 300);
+    camera.position.set(0.45, 0.2, 0.65);
+
+    const orbitControls = new OrbitControls(camera, renderer.domElement);
+    orbitControls.enableDamping = true;
+    orbitControls.dampingFactor = 0.07;
+    orbitControls.target.set(0, -0.25, -2.5);
+    orbitControls.update();
+
+    const transformControls = new TransformControls(camera, renderer.domElement);
+    const tcHelper = typeof transformControls.getHelper === "function"
+      ? transformControls.getHelper()
+      : transformControls;
+    scene.add(tcHelper);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b332b, 0.55);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 2.2);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 20;
+    dirLight.shadow.camera.left = -4;
+    dirLight.shadow.camera.right = 4;
+    dirLight.shadow.camera.top = 4;
+    dirLight.shadow.camera.bottom = -4;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+
+    const itemPivot = new THREE.Group();
+    scene.add(itemPivot);
+
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14),
+      new THREE.ShadowMaterial({ opacity: 0.38 })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.receiveShadow = true;
+    shadowPlane.renderOrder = 1;
+    scene.add(shadowPlane);
+
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    const state = {
+      roomInputMode: "rgbd",
+      viewMode: "mesh",
+      rgbCanvas: null,
+      depthCanvas: null,
+      origDepthCanvas: null,
+      normalCanvas: null,
+      roomAlignQuat: new THREE.Quaternion(),
+      baseItemHeight: 1,
+      hasExactItemHeight: false,
+      serverAvailable: false,
+      itemDefaultPos: new THREE.Vector3(0, -0.78, -2.75),
+      clickToPlace: false,
+      gizmoVisible: true,
+      pointerDownPos: null
+    };
+
+    const ui = {
+      tabRgbdBtn: document.getElementById("tabRgbdBtn"),
+      tabRoomGlbBtn: document.getElementById("tabRoomGlbBtn"),
+      rgbdControls: document.getElementById("rgbdControls"),
+      roomGlbControls: document.getElementById("roomGlbControls"),
+      rgbInput: document.getElementById("rgbInput"),
+      depthInput: document.getElementById("depthInput"),
+      origDepthInput: document.getElementById("origDepthInput"),
+      normalInput: document.getElementById("normalInput"),
+      autoPlaceFromDiffBtn: document.getElementById("autoPlaceFromDiffBtn"),
+      roomGlbInput: document.getElementById("roomGlbInput"),
+      depthMode: document.getElementById("depthMode"),
+      invertDepth: document.getElementById("invertDepth"),
+      alignFloorToggle: document.getElementById("alignFloorToggle"),
+      tiltInfo: document.getElementById("tiltInfo"),
+      staticModeToggle: document.getElementById("staticModeToggle"),
+      cleanBackdropToggle: document.getElementById("cleanBackdropToggle"),
+      fovSlider: document.getElementById("fovSlider"),
+      fovVal: document.getElementById("fovVal"),
+      nb3DepthControls: document.getElementById("nb3DepthControls"),
+      nb3ScaleSlider: document.getElementById("nb3ScaleSlider"),
+      nb3ScaleVal: document.getElementById("nb3ScaleVal"),
+      clipZSlider: document.getElementById("clipZSlider"),
+      clipZVal: document.getElementById("clipZVal"),
+      grayscaleDepthRange: document.getElementById("grayscaleDepthRange"),
+      minDepthSlider: document.getElementById("minDepthSlider"),
+      minDepthVal: document.getElementById("minDepthVal"),
+      maxDepthSlider: document.getElementById("maxDepthSlider"),
+      maxDepthVal: document.getElementById("maxDepthVal"),
+      tearSlider: document.getElementById("tearSlider"),
+      tearVal: document.getElementById("tearVal"),
+      gridRes: document.getElementById("gridRes"),
+      viewMeshBtn: document.getElementById("viewMeshBtn"),
+      viewPointsBtn: document.getElementById("viewPointsBtn"),
+      pointSizeField: document.getElementById("pointSizeField"),
+      pointSizeSlider: document.getElementById("pointSizeSlider"),
+      pointSizeVal: document.getElementById("pointSizeVal"),
+      itemGlbInput: document.getElementById("itemGlbInput"),
+      itemUrlInput: document.getElementById("itemUrlInput"),
+      loadUrlBtn: document.getElementById("loadUrlBtn"),
+      productInfo: document.getElementById("productInfo"),
+      modeTranslateBtn: document.getElementById("modeTranslateBtn"),
+      modeRotateBtn: document.getElementById("modeRotateBtn"),
+      modeScaleBtn: document.getElementById("modeScaleBtn"),
+      placeModeBtn: document.getElementById("placeModeBtn"),
+      itemHeightSlider: document.getElementById("itemHeightSlider"),
+      itemHeightVal: document.getElementById("itemHeightVal"),
+      toggleGizmoBtn: document.getElementById("toggleGizmoBtn"),
+      resetItemBtn: document.getElementById("resetItemBtn"),
+      lightAzSlider: document.getElementById("lightAzSlider"),
+      lightAzVal: document.getElementById("lightAzVal"),
+      lightElSlider: document.getElementById("lightElSlider"),
+      lightElVal: document.getElementById("lightElVal"),
+      shadowOpacitySlider: document.getElementById("shadowOpacitySlider"),
+      shadowOpacityVal: document.getElementById("shadowOpacityVal"),
+      shadowCatcherToggle: document.getElementById("shadowCatcherToggle"),
+      officeDemoBtn: document.getElementById("officeDemoBtn"),
+      demoBtn: document.getElementById("demoBtn"),
+      photoViewBtn: document.getElementById("photoViewBtn"),
+      exportPngBtn: document.getElementById("exportPngBtn"),
+      openSidebarBtn: document.getElementById("openSidebarBtn"),
+      closeSidebarBtn: document.getElementById("closeSidebarBtn")
+    };
+
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      toastEl.textContent = message;
+      toastEl.classList.toggle("error", isError);
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("show");
+      }, 3600);
+    }
+
+    function setStatus(text) {
+      statusText.textContent = text;
+    }
+
+    function resizeViewport() {
+      const w = viewportWrap.clientWidth;
+      const h = viewportWrap.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    window.addEventListener("resize", resizeViewport);
+    resizeViewport();
+
+    function syncShadowPlane() {
+      shadowPlane.position.set(
+        itemPivot.position.x,
+        itemPivot.position.y + 0.002,
+        itemPivot.position.z
+      );
+      dirLight.target.position.copy(itemPivot.position);
+      dirLight.target.updateMatrixWorld();
+      updateDirectionalLight();
+    }
+
+    function updateDirectionalLight() {
+      const az = THREE.MathUtils.degToRad(parseFloat(ui.lightAzSlider.value));
+      const el = THREE.MathUtils.degToRad(parseFloat(ui.lightElSlider.value));
+      const dist = 6.5;
+      const tx = itemPivot.position.x;
+      const ty = itemPivot.position.y;
+      const tz = itemPivot.position.z;
+      const rHoriz = Math.cos(el) * dist;
+      dirLight.position.set(
+        tx + Math.sin(az) * rHoriz,
+        ty + Math.sin(el) * dist,
+        tz + Math.cos(az) * rHoriz
+      );
+      dirLight.target.position.set(tx, ty, tz);
+    }
+
+    transformControls.addEventListener("dragging-changed", (event) => {
+      orbitControls.enabled = !event.value;
+    });
+
+    transformControls.addEventListener("objectChange", () => {
+      syncShadowPlane();
+      if (state.baseItemHeight > 0) {
+        const currentH = state.baseItemHeight * itemPivot.scale.y;
+        const clamped = THREE.MathUtils.clamp(currentH, 0.2, 3.5);
+        ui.itemHeightSlider.value = clamped.toFixed(2);
+        ui.itemHeightVal.textContent = `${currentH.toFixed(2)} m`;
+      }
+    });
+
+    function disposeObject3D(root) {
+      root.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (mat.map) mat.map.dispose();
+            mat.dispose();
+          }
+        }
+      });
+    }
+
+    function clearRoom() {
+      while (roomGroup.children.length > 0) {
+        const child = roomGroup.children[0];
+        roomGroup.remove(child);
+        disposeObject3D(child);
+      }
+    }
+
+    function clearItem() {
+      transformControls.detach();
+      while (itemPivot.children.length > 0) {
+        const child = itemPivot.children[0];
+        itemPivot.remove(child);
+        disposeObject3D(child);
+      }
+    }
+
+    const NB3_STOPS = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+      [0, 1, 1],
+      [0, 0, 1],
+      [1, 0, 1],
+      [1, 1, 1]
+    ];
+
+    function syncDepthModeUi() {
+      const isNb3 = ui.depthMode.value === "nano_banana_3";
+      ui.nb3DepthControls.classList.toggle("hidden", !isNb3);
+      ui.grayscaleDepthRange.classList.toggle("hidden", isNb3);
+      ui.autoPlaceFromDiffBtn.classList.toggle("hidden", !(state.depthCanvas && state.origDepthCanvas));
+    }
+
+    function isColorDepthMap(canvasEl) {
+      const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+      const w = canvasEl.width;
+      const h = canvasEl.height;
+      const stepX = Math.max(1, Math.floor(w / 20));
+      const stepY = Math.max(1, Math.floor(h / 20));
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let satSum = 0;
+      let count = 0;
+      for (let y = 0; y < h; y += stepY) {
+        for (let x = 0; x < w; x += stepX) {
+          const i = (y * w + x) * 4;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          satSum += Math.max(r, g, b) - Math.min(r, g, b);
+          count += 1;
+        }
+      }
+      return count > 0 && satSum / count > 35;
+    }
+
+    function decodeNanoBananaDepth(r, g, b, scale, invert) {
+      const rn = r / 255;
+      const gn = g / 255;
+      const bn = b / 255;
+      let bestD2 = Infinity;
+      let bestSeg = 0;
+      let bestU = 0;
+
+      for (let s = 0; s < 7; s++) {
+        const a = NB3_STOPS[s];
+        const c = NB3_STOPS[s + 1];
+        const abx = c[0] - a[0];
+        const aby = c[1] - a[1];
+        const abz = c[2] - a[2];
+        const abLen2 = abx * abx + aby * aby + abz * abz;
+        const apx = rn - a[0];
+        const apy = gn - a[1];
+        const apz = bn - a[2];
+        let u = (apx * abx + apy * aby + apz * abz) / abLen2;
+        if (u < 0) u = 0;
+        else if (u > 1) u = 1;
+        const dx = rn - (a[0] + u * abx);
+        const dy = gn - (a[1] + u * aby);
+        const dz = bn - (a[2] + u * abz);
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestSeg = s;
+          bestU = u;
+        }
+      }
+
+      let w = (bestSeg + bestU) / 7;
+      if (invert) w = 1 - w;
+      const wClamped = THREE.MathUtils.clamp(w, 0, 0.992);
+      const z = scale * (Math.pow(1 - wClamped, -0.5) - 1);
+      return { z, err: Math.sqrt(bestD2) };
+    }
+
+    function decodeDepthSample(r, g, b, mode, invert, minD, maxD, nb3Scale, clipZ) {
+      if (mode === "nano_banana_3") {
+        const res = decodeNanoBananaDepth(r, g, b, nb3Scale, invert);
+        const valid = res.err <= 0.085;
+        return {
+          z: THREE.MathUtils.clamp(res.z, 0.15, clipZ),
+          valid
+        };
+      }
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      let t = mode === "grayscale_near_white" ? 1 - lum : lum;
+      if (invert) t = 1 - t;
+      t = THREE.MathUtils.clamp(t, 0, 1);
+      return {
+        z: minD + t * (maxD - minD),
+        valid: true
+      };
+    }
+
+    function sampleCanvasNearest(srcCanvas, cols, rows) {
+      const c = document.createElement("canvas");
+      c.width = cols;
+      c.height = rows;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(srcCanvas, 0, 0, cols, rows);
+      return ctx.getImageData(0, 0, cols, rows).data;
+    }
+
+    function rebuildRoomFromRgbd() {
+      if (!state.rgbCanvas || !state.depthCanvas) return;
+      clearRoom();
+
+      const targetCols = parseInt(ui.gridRes.value, 10);
+      const srcW = state.rgbCanvas.width;
+      const srcH = state.rgbCanvas.height;
+      const aspect = srcH / srcW;
+      const cols = targetCols;
+      const rows = Math.max(32, Math.round(targetCols * aspect));
+
+      const depthPixels = sampleCanvasNearest(state.depthCanvas, cols, rows);
+
+      const sampleRgbCanvas = document.createElement("canvas");
+      sampleRgbCanvas.width = cols;
+      sampleRgbCanvas.height = rows;
+      const rCtx = sampleRgbCanvas.getContext("2d", { willReadFrequently: true });
+      rCtx.drawImage(state.rgbCanvas, 0, 0, cols, rows);
+      const rgbPixels = rCtx.getImageData(0, 0, cols, rows).data;
+
+      const fovDeg = parseFloat(ui.fovSlider.value);
+      const minD = parseFloat(ui.minDepthSlider.value);
+      const maxD = Math.max(minD + 0.2, parseFloat(ui.maxDepthSlider.value));
+      const nb3Scale = parseFloat(ui.nb3ScaleSlider.value);
+      const clipZ = parseFloat(ui.clipZSlider.value);
+      const tearThreshold = parseFloat(ui.tearSlider.value);
+      const mode = ui.depthMode.value;
+      const invert = ui.invertDepth.checked;
+
+      const fy = (rows / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+      const fx = fy;
+      const cx = (cols - 1) / 2;
+      const cy = (rows - 1) / 2;
+
+      const vertexCount = cols * rows;
+      const positions = new Float32Array(vertexCount * 3);
+      const uvs = new Float32Array(vertexCount * 2);
+      const colors = new Float32Array(vertexCount * 3);
+      const depths = new Float32Array(vertexCount);
+      const validMask = new Uint8Array(vertexCount);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = y * cols + x;
+          const p = i * 4;
+          const sample = decodeDepthSample(
+            depthPixels[p],
+            depthPixels[p + 1],
+            depthPixels[p + 2],
+            mode,
+            invert,
+            minD,
+            maxD,
+            nb3Scale,
+            clipZ
+          );
+          const z = sample.z;
+          depths[i] = z;
+          validMask[i] = sample.valid ? 1 : 0;
+
+          positions[i * 3] = ((x - cx) / fx) * z;
+          positions[i * 3 + 1] = -((y - cy) / fy) * z;
+          positions[i * 3 + 2] = -z;
+
+          uvs[i * 2] = x / (cols - 1);
+          uvs[i * 2 + 1] = 1 - y / (rows - 1);
+
+          colors[i * 3] = rgbPixels[p] / 255;
+          colors[i * 3 + 1] = rgbPixels[p + 1] / 255;
+          colors[i * 3 + 2] = rgbPixels[p + 2] / 255;
+        }
+      }
+
+      if (state.viewMode === "points") {
+        const ptPos = [];
+        const ptCol = [];
+        for (let i = 0; i < vertexCount; i++) {
+          if (!validMask[i]) continue;
+          ptPos.push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+          ptCol.push(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(ptPos, 3));
+        geometry.setAttribute("color", new THREE.Float32BufferAttribute(ptCol, 3));
+        const mat = new THREE.PointsMaterial({
+          size: parseFloat(ui.pointSizeSlider.value),
+          vertexColors: true,
+          sizeAttenuation: true
+        });
+        const points = new THREE.Points(geometry, mat);
+        roomGroup.add(points);
+      } else {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        const indices = [];
+        for (let y = 0; y < rows - 1; y++) {
+          for (let x = 0; x < cols - 1; x++) {
+            const a = y * cols + x;
+            const b = a + 1;
+            const c = (y + 1) * cols + x;
+            const d = c + 1;
+
+            if (!validMask[a] || !validMask[b] || !validMask[c] || !validMask[d]) {
+              continue;
+            }
+
+            const za = depths[a];
+            const zb = depths[b];
+            const zc = depths[c];
+            const zd = depths[d];
+            const minZ = Math.min(za, zb, zc, zd);
+            const maxZ = Math.max(za, zb, zc, zd);
+            if ((maxZ - minZ) / Math.max(minZ, 0.05) > tearThreshold) {
+              continue;
+            }
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+        geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+
+        const tex = new THREE.CanvasTexture(state.rgbCanvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geometry, mat);
+        mesh.renderOrder = 0;
+        roomGroup.add(mesh);
+
+        if (ui.cleanBackdropToggle.checked) {
+          const bgDist = 200;
+          const planeH = 2 * bgDist * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+          const planeW = planeH * (srcW / srcH);
+          const bgTex = new THREE.CanvasTexture(state.rgbCanvas);
+          bgTex.colorSpace = THREE.SRGBColorSpace;
+          bgTex.minFilter = THREE.LinearFilter;
+          bgTex.magFilter = THREE.LinearFilter;
+          const bgMat = new THREE.MeshBasicMaterial({
+            map: bgTex,
+            depthWrite: false,
+            depthTest: false,
+            side: THREE.DoubleSide
+          });
+          const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(planeW, planeH), bgMat);
+          backdropMesh.position.set(0, 0, -bgDist);
+          backdropMesh.renderOrder = -10;
+          backdropMesh.raycast = () => {};
+          roomGroup.add(backdropMesh);
+        }
+      }
+
+      computeAndApplyFloorAlignment();
+    }
+
+    function decodeNormalPixel(r, g, b) {
+      const vx = (r / 255) * 2 - 1;
+      const vy = (g / 255) * 2 - 1;
+      const vz = (b / 255) * 2 - 1;
+      const len = Math.max(Math.hypot(vx, vy, vz), 1e-6);
+      return [-vx / len, vy / len, vz / len];
+    }
+
+    function estimateFloorNormalFromNormalMap(normalCanvas) {
+      if (!normalCanvas) return null;
+      const cols = 128;
+      const rows = Math.max(32, Math.round(cols * (normalCanvas.height / normalCanvas.width)));
+      const px = sampleCanvasNearest(normalCanvas, cols, rows);
+
+      const nxs = [];
+      const nys = [];
+      const nzs = [];
+
+      const startY = Math.floor(rows * 0.55);
+      for (let y = startY; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const p = (y * cols + x) * 4;
+          const [nx, ny, nz] = decodeNormalPixel(px[p], px[p + 1], px[p + 2]);
+          if (ny > 0.7) {
+            nxs.push(nx);
+            nys.push(ny);
+            nzs.push(nz);
+          }
+        }
+      }
+
+      if (nxs.length < 30) {
+        nxs.length = 0;
+        nys.length = 0;
+        nzs.length = 0;
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const p = (y * cols + x) * 4;
+            const [nx, ny, nz] = decodeNormalPixel(px[p], px[p + 1], px[p + 2]);
+            if (ny > 0.75) {
+              nxs.push(nx);
+              nys.push(ny);
+              nzs.push(nz);
+            }
+          }
+        }
+      }
+
+      if (nxs.length < 20) return null;
+
+      nxs.sort((a, b) => a - b);
+      nys.sort((a, b) => a - b);
+      nzs.sort((a, b) => a - b);
+
+      const medN = new THREE.Vector3(
+        percentileSorted(nxs, 50),
+        percentileSorted(nys, 50),
+        percentileSorted(nzs, 50)
+      );
+      if (medN.lengthSq() < 1e-6) return null;
+      medN.normalize();
+      if (medN.y < 0) medN.negate();
+      return medN;
+    }
+
+    function estimateFloorNormalFromDepth() {
+      if (!state.depthCanvas) return null;
+      const cols = 96;
+      const aspect = state.depthCanvas.height / state.depthCanvas.width;
+      const rows = Math.max(32, Math.round(cols * aspect));
+      const px = sampleCanvasNearest(state.depthCanvas, cols, rows);
+
+      const fovDeg = parseFloat(ui.fovSlider.value);
+      const minD = parseFloat(ui.minDepthSlider.value);
+      const maxD = Math.max(minD + 0.2, parseFloat(ui.maxDepthSlider.value));
+      const nb3Scale = parseFloat(ui.nb3ScaleSlider.value);
+      const clipZ = parseFloat(ui.clipZSlider.value);
+      const mode = ui.depthMode.value;
+      const invert = ui.invertDepth.checked;
+
+      const fy = (rows / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+      const fx = fy;
+      const cx = (cols - 1) / 2;
+      const cy = (rows - 1) / 2;
+
+      const points = [];
+      const yMin = Math.floor(rows * 0.68);
+      const yMax = Math.floor(rows * 0.94);
+      const xMin = Math.floor(cols * 0.2);
+      const xMax = Math.floor(cols * 0.8);
+
+      for (let y = yMin; y <= yMax; y++) {
+        for (let x = xMin; x <= xMax; x++) {
+          const p = (y * cols + x) * 4;
+          const s = decodeDepthSample(px[p], px[p + 1], px[p + 2], mode, invert, minD, maxD, nb3Scale, clipZ);
+          if (!s.valid || s.z >= 6.0) continue;
+          points.push(new THREE.Vector3(
+            ((x - cx) / fx) * s.z,
+            -((y - cy) / fy) * s.z,
+            -s.z
+          ));
+        }
+      }
+
+      if (points.length < 40) return null;
+
+      let seed = 1337;
+      function nextRand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+
+      const e1 = new THREE.Vector3();
+      const e2 = new THREE.Vector3();
+      const cand = new THREE.Vector3();
+      const diff = new THREE.Vector3();
+
+      let bestNormal = null;
+      let bestCount = -1;
+
+      for (let iter = 0; iter < 80; iter++) {
+        const i1 = Math.floor(nextRand() * points.length);
+        const i2 = Math.floor(nextRand() * points.length);
+        const i3 = Math.floor(nextRand() * points.length);
+        if (i1 === i2 || i2 === i3 || i1 === i3) continue;
+
+        const p1 = points[i1];
+        const p2 = points[i2];
+        const p3 = points[i3];
+
+        e1.subVectors(p2, p1);
+        e2.subVectors(p3, p1);
+        cand.crossVectors(e1, e2);
+        if (cand.lengthSq() < 1e-8) continue;
+        cand.normalize();
+        if (cand.y < 0) cand.negate();
+        if (cand.y < 0.75) continue;
+
+        let count = 0;
+        for (let k = 0; k < points.length; k++) {
+          diff.subVectors(points[k], p1);
+          if (Math.abs(cand.dot(diff)) < 0.045) count += 1;
+        }
+
+        if (count > bestCount) {
+          bestCount = count;
+          bestNormal = cand.clone();
+        }
+      }
+
+      if (!bestNormal || bestCount < 20) return null;
+      return bestNormal;
+    }
+
+    function computeAndApplyFloorAlignment() {
+      if (!ui.alignFloorToggle.checked || state.roomInputMode !== "rgbd" || !state.depthCanvas) {
+        state.roomAlignQuat.identity();
+        roomGroup.quaternion.identity();
+        ui.tiltInfo.classList.add("hidden");
+        ui.tiltInfo.textContent = "";
+        return;
+      }
+
+      let sourceLabel = "normal map";
+      let floorNormal = estimateFloorNormalFromNormalMap(state.normalCanvas);
+      if (!floorNormal) {
+        sourceLabel = "depth map";
+        floorNormal = estimateFloorNormalFromDepth();
+      }
+
+      if (!floorNormal) {
+        state.roomAlignQuat.identity();
+        roomGroup.quaternion.identity();
+        ui.tiltInfo.classList.add("hidden");
+        ui.tiltInfo.textContent = "";
+        return;
+      }
+
+      state.roomAlignQuat.setFromUnitVectors(floorNormal, new THREE.Vector3(0, 1, 0));
+      roomGroup.quaternion.copy(state.roomAlignQuat);
+
+      const pitchDeg = THREE.MathUtils.radToDeg(
+        Math.asin(THREE.MathUtils.clamp(floorNormal.z, -1, 1))
+      );
+      const rollDeg = THREE.MathUtils.radToDeg(
+        Math.atan2(-floorNormal.x, floorNormal.y)
+      );
+      ui.tiltInfo.textContent = `Tilt: ${pitchDeg.toFixed(1)}°, roll: ${rollDeg.toFixed(1)}° (${sourceLabel})`;
+      ui.tiltInfo.classList.remove("hidden");
+    }
+
+    function unlockCameraLimits() {
+      orbitControls.minAzimuthAngle = -Infinity;
+      orbitControls.maxAzimuthAngle = Infinity;
+      orbitControls.minPolarAngle = 0.05;
+      orbitControls.maxPolarAngle = Math.PI - 0.05;
+      orbitControls.minDistance = 0.2;
+      orbitControls.maxDistance = 40;
+      orbitControls.enablePan = true;
+      orbitControls.update();
+    }
+
+    function resetToPhotoView() {
+      const fovDeg = parseFloat(ui.fovSlider.value);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(state.roomAlignQuat);
+      camera.fov = fovDeg;
+      camera.updateProjectionMatrix();
+      camera.position.set(0, 0, 0);
+      orbitControls.target.copy(fwd.multiplyScalar(2.5));
+      unlockCameraLimits();
+
+      if (ui.staticModeToggle.checked && state.roomInputMode === "rgbd") {
+        const offset = camera.position.clone().sub(orbitControls.target);
+        const sph = new THREE.Spherical().setFromVector3(offset);
+        const maxRad = THREE.MathUtils.degToRad(3);
+        orbitControls.minAzimuthAngle = sph.theta - maxRad;
+        orbitControls.maxAzimuthAngle = sph.theta + maxRad;
+        orbitControls.minPolarAngle = Math.max(0.05, sph.phi - maxRad);
+        orbitControls.maxPolarAngle = Math.min(Math.PI - 0.05, sph.phi + maxRad);
+        orbitControls.minDistance = 2.35;
+        orbitControls.maxDistance = 2.60;
+        orbitControls.enablePan = false;
+        orbitControls.update();
+      }
+    }
+
+    function autoFrameRoomFromDepth() {
+      if (!state.depthCanvas || !state.rgbCanvas) return;
+      const cols = 128;
+      const rows = Math.max(32, Math.round(cols * (state.rgbCanvas.height / state.rgbCanvas.width)));
+      const depthPixels = sampleCanvasNearest(state.depthCanvas, cols, rows);
+
+      const fovDeg = parseFloat(ui.fovSlider.value);
+      const minD = parseFloat(ui.minDepthSlider.value);
+      const maxD = Math.max(minD + 0.2, parseFloat(ui.maxDepthSlider.value));
+      const nb3Scale = parseFloat(ui.nb3ScaleSlider.value);
+      const clipZ = parseFloat(ui.clipZSlider.value);
+      const mode = ui.depthMode.value;
+      const invert = ui.invertDepth.checked;
+
+      const fy = (rows / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+      const fx = fy;
+      const cx = (cols - 1) / 2;
+      const cy = (rows - 1) / 2;
+
+      const centerZs = [];
+      for (let y = Math.floor(rows * 0.3); y < Math.floor(rows * 0.7); y++) {
+        for (let x = Math.floor(cols * 0.3); x < Math.floor(cols * 0.7); x++) {
+          const p = (y * cols + x) * 4;
+          const s = decodeDepthSample(depthPixels[p], depthPixels[p + 1], depthPixels[p + 2], mode, invert, minD, maxD, nb3Scale, clipZ);
+          if (s.valid && s.z < clipZ * 0.9) centerZs.push(s.z);
+        }
+      }
+      centerZs.sort((a, b) => a - b);
+      const zMed = centerZs.length > 0 ? centerZs[Math.floor(centerZs.length / 2)] : 2.5;
+
+      const fyIdx = Math.min(rows - 2, Math.floor(rows * 0.78));
+      const fxIdx = Math.floor(cols * 0.5);
+      const fp = (fyIdx * cols + fxIdx) * 4;
+      const floorSample = decodeDepthSample(depthPixels[fp], depthPixels[fp + 1], depthPixels[fp + 2], mode, invert, minD, maxD, nb3Scale, clipZ);
+      const floorZ = floorSample.valid ? floorSample.z : zMed * 0.7;
+      const floorX = ((fxIdx - cx) / fx) * floorZ;
+      const floorY = -((fyIdx - cy) / fy) * floorZ;
+
+      const floorPt = new THREE.Vector3(floorX, floorY, -floorZ).applyQuaternion(state.roomAlignQuat);
+      state.itemDefaultPos.copy(floorPt);
+      itemPivot.position.copy(state.itemDefaultPos);
+      syncShadowPlane();
+
+      if (ui.staticModeToggle.checked) {
+        resetToPhotoView();
+      } else {
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(state.roomAlignQuat);
+        camera.fov = fovDeg;
+        camera.updateProjectionMatrix();
+        camera.position.set(0.35, 0.15, 0.45);
+        orbitControls.target.copy(fwd.multiplyScalar(Math.min(Math.max(zMed, 1.5), 5)));
+        unlockCameraLimits();
+      }
+    }
+
+    function percentileSorted(arr, p) {
+      if (arr.length === 0) return 0;
+      const idx = Math.min(arr.length - 1, Math.max(0, Math.floor((p / 100) * (arr.length - 1))));
+      return arr[idx];
+    }
+
+    function autoPlaceFromOrigDepth() {
+      if (!state.depthCanvas || !state.origDepthCanvas) {
+        showToast("Please upload both clean background depth and original depth maps", true);
+        return false;
+      }
+
+      const cols = 192;
+      const aspect = state.depthCanvas.height / state.depthCanvas.width;
+      const rows = Math.max(32, Math.round(cols * aspect));
+      const cleanPx = sampleCanvasNearest(state.depthCanvas, cols, rows);
+      const origPx = sampleCanvasNearest(state.origDepthCanvas, cols, rows);
+
+      const fovDeg = parseFloat(ui.fovSlider.value);
+      const minD = parseFloat(ui.minDepthSlider.value);
+      const maxD = Math.max(minD + 0.2, parseFloat(ui.maxDepthSlider.value));
+      const nb3Scale = parseFloat(ui.nb3ScaleSlider.value);
+      const clipZ = parseFloat(ui.clipZSlider.value);
+      const mode = ui.depthMode.value;
+      const invert = ui.invertDepth.checked;
+
+      const fy = (rows / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+      const fx = fy;
+      const cx = (cols - 1) / 2;
+      const cy = (rows - 1) / 2;
+
+      const xs3d = [];
+      const ys3d = [];
+      const zs3d = [];
+      const maskPx = [];
+      const maskPy = [];
+      const tmpPt = new THREE.Vector3();
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const p = (y * cols + x) * 4;
+          const s1 = decodeDepthSample(origPx[p], origPx[p + 1], origPx[p + 2], mode, invert, minD, maxD, nb3Scale, clipZ);
+          const s2 = decodeDepthSample(cleanPx[p], cleanPx[p + 1], cleanPx[p + 2], mode, invert, minD, maxD, nb3Scale, clipZ);
+          if (!s1.valid || !s2.valid) continue;
+          const z1 = s1.z;
+          const z2 = s2.z;
+          if ((z2 - z1) > 0.25 && (z2 / Math.max(z1, 0.1)) > 1.25 && z1 < 8.0) {
+            tmpPt.set(((x - cx) / fx) * z1, -((y - cy) / fy) * z1, -z1).applyQuaternion(state.roomAlignQuat);
+            xs3d.push(tmpPt.x);
+            ys3d.push(tmpPt.y);
+            zs3d.push(tmpPt.z);
+            maskPx.push(x);
+            maskPy.push(y);
+          }
+        }
+      }
+
+      if (xs3d.length < 50) {
+        showToast("Could not isolate the removed object from depth difference", true);
+        return false;
+      }
+
+      xs3d.sort((a, b) => a - b);
+      ys3d.sort((a, b) => a - b);
+      zs3d.sort((a, b) => a - b);
+      maskPx.sort((a, b) => a - b);
+      maskPy.sort((a, b) => a - b);
+
+      const medX = percentileSorted(xs3d, 50);
+      const medZ = percentileSorted(zs3d, 50);
+      const yBottomObj = percentileSorted(ys3d, 2);
+      const yTopObj = percentileSorted(ys3d, 98);
+
+      const cxPx = Math.round(percentileSorted(maskPx, 50));
+      const botPy = Math.min(rows - 1, Math.round(percentileSorted(maskPy, 98)));
+      const floorSamples = [];
+      for (let dx = -4; dx <= 4; dx++) {
+        const sx = THREE.MathUtils.clamp(cxPx + dx, 0, cols - 1);
+        const fp = (botPy * cols + sx) * 4;
+        const sf = decodeDepthSample(cleanPx[fp], cleanPx[fp + 1], cleanPx[fp + 2], mode, invert, minD, maxD, nb3Scale, clipZ);
+        if (sf.valid) {
+          tmpPt.set(((sx - cx) / fx) * sf.z, -((botPy - cy) / fy) * sf.z, -sf.z).applyQuaternion(state.roomAlignQuat);
+          floorSamples.push(tmpPt.y);
+        }
+      }
+      floorSamples.sort((a, b) => a - b);
+      const floorSampleY = floorSamples.length > 0 ? percentileSorted(floorSamples, 50) : yBottomObj;
+      const yFloor = Math.min(yBottomObj, floorSampleY);
+
+      const estH = THREE.MathUtils.clamp(yTopObj - yFloor, 0.3, 2.2);
+
+      state.itemDefaultPos.set(medX, yFloor, medZ);
+      itemPivot.position.copy(state.itemDefaultPos);
+      if (!state.hasExactItemHeight) {
+        itemPivot.scale.setScalar(estH);
+        ui.itemHeightSlider.value = estH.toFixed(2);
+        ui.itemHeightVal.textContent = `${estH.toFixed(2)} m`;
+        showToast(`Detected object placement (est. height ~${estH.toFixed(2)} m)`);
+      } else {
+        showToast("Moved object to removed item footprint (exact height preserved)");
+      }
+      syncShadowPlane();
+      return true;
+    }
+
+    function setProductInfo(text, isError = false) {
+      if (!text) {
+        ui.productInfo.textContent = "";
+        ui.productInfo.classList.add("hidden");
+        ui.productInfo.style.color = "";
+        return;
+      }
+      ui.productInfo.textContent = text;
+      ui.productInfo.style.color = isError ? "var(--danger)" : "var(--success)";
+      ui.productInfo.classList.remove("hidden");
+    }
+
+    function attachLoadedItem(rootObject, label, options = {}) {
+      clearItem();
+      const box = new THREE.Box3().setFromObject(rootObject);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const nativeH = size.y;
+      const safeH = Math.max(nativeH, 1e-4);
+      const normScale = 1 / safeH;
+
+      rootObject.position.set(
+        -center.x * normScale,
+        -box.min.y * normScale,
+        -center.z * normScale
+      );
+      rootObject.scale.multiplyScalar(normScale);
+
+      rootObject.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          child.renderOrder = 2;
+        }
+      });
+
+      itemPivot.add(rootObject);
+      state.baseItemHeight = 1;
+
+      let targetH = parseFloat(ui.itemHeightSlider.value);
+      if (typeof options.heightMeters === "number" && options.heightMeters > 0.05) {
+        targetH = options.heightMeters;
+        state.hasExactItemHeight = true;
+      } else if (options.useNativeGlbScale && nativeH >= 0.08 && nativeH <= 4.0) {
+        targetH = nativeH;
+        state.hasExactItemHeight = true;
+      } else {
+        state.hasExactItemHeight = false;
+      }
+
+      itemPivot.scale.setScalar(targetH);
+      ui.itemHeightSlider.value = THREE.MathUtils.clamp(targetH, 0.2, 3.5).toFixed(2);
+      ui.itemHeightVal.textContent = `${targetH.toFixed(2)} m`;
+
+      itemPivot.position.copy(state.itemDefaultPos);
+      itemPivot.rotation.set(0, 0.35, 0);
+
+      transformControls.attach(itemPivot);
+      tcHelper.visible = state.gizmoVisible;
+      syncShadowPlane();
+      setStatus(`Object: ${label}`);
+      return targetH;
+    }
+
+    async function loadItemFromUrl(url) {
+      if (!url) {
+        showToast("Enter a product URL or .glb link", true);
+        return;
+      }
+
+      if (state.serverAvailable) {
+        ui.loadUrlBtn.disabled = true;
+        setStatus("Resolving 3D model & dimensions...");
+        setProductInfo("Analyzing product link...", false);
+        try {
+          const resp = await fetch("/api/resolve-product", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url })
+          });
+          const data = await resp.json();
+          if (!data.ok) {
+            setStatus("3D model not found");
+            setProductInfo(data.message || "Could not resolve 3D model", true);
+            showToast(data.message || "Could not resolve 3D model", true);
+            return;
+          }
+
+          setStatus("Loading 3D model...");
+          gltfLoader.load(
+            data.glbUrl,
+            (gltf) => {
+              const appliedH = attachLoadedItem(
+                gltf.scene,
+                data.title || "URL Product",
+                {
+                  heightMeters: data.heightMeters,
+                  useNativeGlbScale: Boolean(data.useNativeGlbScale)
+                }
+              );
+              const sizeLabel = state.hasExactItemHeight ? `${appliedH.toFixed(2)} m (exact)` : `${appliedH.toFixed(2)} m`;
+              setProductInfo(`${data.title || "Product"} — height ${sizeLabel} [${data.source}]`, false);
+              showToast(`Loaded: ${data.title || "product"} (${appliedH.toFixed(2)} m)`);
+            },
+            undefined,
+            () => {
+              setStatus("Model load error");
+              setProductInfo("Failed to load resolved .glb file", true);
+              showToast("Failed to load resolved .glb file", true);
+            }
+          );
+        } catch {
+          setStatus("Server connection error");
+          setProductInfo("Could not reach local Python server", true);
+          showToast("Request failed for /api/resolve-product", true);
+        } finally {
+          ui.loadUrlBtn.disabled = false;
+        }
+        return;
+      }
+
+      const cleanPath = url.toLowerCase().split("?")[0].split("#")[0];
+      if (!cleanPath.endsWith(".glb") && !cleanPath.endsWith(".gltf")) {
+        const msg = "Store page URL parsing requires the optional Python backend (server.py). In static mode, upload or drag-and-drop a .glb file, or paste a direct .glb link.";
+        setProductInfo(msg, true);
+        showToast("Store URLs require server.py; use a .glb file or direct .glb link", true);
+        return;
+      }
+
+      setStatus("Loading 3D model...");
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          const appliedH = attachLoadedItem(gltf.scene, url.split("/").pop() || "URL Model", {
+            useNativeGlbScale: true
+          });
+          setProductInfo(`URL model — height ${appliedH.toFixed(2)} m`, false);
+          showToast("3D model loaded successfully");
+        },
+        undefined,
+        () => {
+          setStatus("Model load error");
+          showToast("Failed to load model (check URL or server CORS headers)", true);
+        }
+      );
+    }
+
+    function loadItemFromFile(file) {
+      const objectUrl = URL.createObjectURL(file);
+      setStatus("Loading model file...");
+      setProductInfo("");
+      gltfLoader.load(
+        objectUrl,
+        (gltf) => {
+          URL.revokeObjectURL(objectUrl);
+          const appliedH = attachLoadedItem(gltf.scene, file.name, { useNativeGlbScale: true });
+          if (state.hasExactItemHeight) {
+            setProductInfo(`${file.name} — native height ${appliedH.toFixed(2)} m`, false);
+          }
+          showToast(`Loaded: ${file.name}`);
+        },
+        undefined,
+        () => {
+          URL.revokeObjectURL(objectUrl);
+          setStatus("Failed to read .glb/.gltf");
+          showToast("Could not open 3D file", true);
+        }
+      );
+    }
+
+    function loadRoomGlbFile(file) {
+      const objectUrl = URL.createObjectURL(file);
+      setStatus("Loading 3D room...");
+      gltfLoader.load(
+        objectUrl,
+        (gltf) => {
+          URL.revokeObjectURL(objectUrl);
+          clearRoom();
+          state.normalCanvas = null;
+          state.roomAlignQuat.identity();
+          roomGroup.quaternion.identity();
+          ui.tiltInfo.classList.add("hidden");
+          ui.tiltInfo.textContent = "";
+          const roomScene = gltf.scene;
+          const box = new THREE.Box3().setFromObject(roomScene);
+          const center = new THREE.Vector3();
+          const size = new THREE.Vector3();
+          box.getCenter(center);
+          box.getSize(size);
+          roomScene.position.sub(center);
+          roomScene.position.z -= Math.max(size.z, 2) * 0.5;
+          roomGroup.add(roomScene);
+
+          state.itemDefaultPos.set(0, -size.y * 0.35, -Math.max(size.z, 2) * 0.5);
+          itemPivot.position.copy(state.itemDefaultPos);
+          syncShadowPlane();
+          unlockCameraLimits();
+          setStatus(`Room: ${file.name}`);
+          showToast(`Loaded 3D room ${file.name}`);
+        },
+        undefined,
+        () => {
+          URL.revokeObjectURL(objectUrl);
+          showToast("Could not read room 3D file", true);
+        }
+      );
+    }
+
+    function fileToCanvas(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement("canvas");
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(img, 0, 0);
+            resolve(c);
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function createDemoArmchair() {
+      const group = new THREE.Group();
+
+      const fabricMat = new THREE.MeshStandardMaterial({
+        color: 0xd97745,
+        roughness: 0.78,
+        metalness: 0.05
+      });
+      const woodMat = new THREE.MeshStandardMaterial({
+        color: 0x4b3525,
+        roughness: 0.55,
+        metalness: 0.08
+      });
+
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, 0.72), fabricMat);
+      seat.position.set(0, 0.36, 0);
+      group.add(seat);
+
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.1, 0.64), fabricMat);
+      cushion.position.set(0, 0.48, 0.02);
+      group.add(cushion);
+
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 0.16), fabricMat);
+      back.position.set(0, 0.68, -0.28);
+      back.rotation.x = -0.12;
+      group.add(back);
+
+      const armGeo = new THREE.BoxGeometry(0.12, 0.3, 0.7);
+      const armL = new THREE.Mesh(armGeo, fabricMat);
+      armL.position.set(-0.36, 0.54, -0.01);
+      const armR = new THREE.Mesh(armGeo, fabricMat);
+      armR.position.set(0.36, 0.54, -0.01);
+      group.add(armL, armR);
+
+      const legGeo = new THREE.CylinderGeometry(0.026, 0.018, 0.28, 12);
+      const legCoords = [
+        [-0.31, 0.14, 0.27],
+        [0.31, 0.14, 0.27],
+        [-0.31, 0.14, -0.27],
+        [0.31, 0.14, -0.27]
+      ];
+      for (const [lx, ly, lz] of legCoords) {
+        const leg = new THREE.Mesh(legGeo, woodMat);
+        leg.position.set(lx, ly, lz);
+        group.add(leg);
+      }
+
+      return group;
+    }
+
+    function loadDemoScene() {
+      const w = 640;
+      const h = 420;
+      const fovDeg = 55;
+      const minD = 1.1;
+      const maxD = 5.2;
+
+      ui.fovSlider.value = String(fovDeg);
+      ui.fovVal.textContent = `${fovDeg}°`;
+      ui.minDepthSlider.value = String(minD);
+      ui.minDepthVal.textContent = `${minD.toFixed(1)} m`;
+      ui.maxDepthSlider.value = String(maxD);
+      ui.maxDepthVal.textContent = `${maxD.toFixed(1)} m`;
+      ui.depthMode.value = "grayscale_near_white";
+      ui.invertDepth.checked = false;
+
+      const rgbCanvas = document.createElement("canvas");
+      rgbCanvas.width = w;
+      rgbCanvas.height = h;
+      const rCtx = rgbCanvas.getContext("2d");
+
+      const depthCanvas = document.createElement("canvas");
+      depthCanvas.width = w;
+      depthCanvas.height = h;
+      const dCtx = depthCanvas.getContext("2d");
+
+      const rgbData = rCtx.createImageData(w, h);
+      const depthData = dCtx.createImageData(w, h);
+
+      const fy = (h / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+      const fx = fy;
+      const cx = (w - 1) / 2;
+      const cy = (h - 1) / 2;
+
+      const floorY = -0.82;
+      const ceilY = 1.55;
+      const backZ = -4.6;
+      const leftX = -2.2;
+      const rightX = 2.2;
+
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const dx = (px - cx) / fx;
+          const dy = -(py - cy) / fy;
+          const dz = -1;
+
+          let bestT = Infinity;
+          let hitSurface = "back";
+
+          const tBack = backZ / dz;
+          if (tBack > 0 && tBack < bestT) {
+            bestT = tBack;
+            hitSurface = "back";
+          }
+
+          if (dy < -1e-4) {
+            const tFloor = floorY / dy;
+            if (tFloor > 0 && tFloor < bestT) {
+              bestT = tFloor;
+              hitSurface = "floor";
+            }
+          }
+
+          if (dy > 1e-4) {
+            const tCeil = ceilY / dy;
+            if (tCeil > 0 && tCeil < bestT) {
+              bestT = tCeil;
+              hitSurface = "ceil";
+            }
+          }
+
+          if (dx < -1e-4) {
+            const tLeft = leftX / dx;
+            if (tLeft > 0 && tLeft < bestT) {
+              bestT = tLeft;
+              hitSurface = "left";
+            }
+          }
+
+          if (dx > 1e-4) {
+            const tRight = rightX / dx;
+            if (tRight > 0 && tRight < bestT) {
+              bestT = tRight;
+              hitSurface = "right";
+            }
+          }
+
+          const wx = dx * bestT;
+          const wy = dy * bestT;
+          const wz = dz * bestT;
+          const dist = Math.min(maxD, Math.max(minD, -wz));
+
+          let r = 200;
+          let g = 200;
+          let b = 200;
+
+          if (hitSurface === "floor") {
+            const plank = Math.floor((wx + 5) * 4);
+            const seam = Math.abs((wx + 5) * 4 - plank - 0.5) > 0.47 || Math.abs((wz * 1.4) % 1) < 0.03;
+            const tone = plank % 2 === 0 ? 158 : 142;
+            const shade = seam ? 0.72 : 1.0;
+            const rug = Math.abs(wx) < 1.05 && wz > -3.75 && wz < -1.85;
+            if (rug) {
+              const border = Math.abs(wx) > 0.96 || wz < -3.66 || wz > -1.94;
+              r = border ? 186 : 210;
+              g = border ? 175 : 202;
+              b = border ? 162 : 190;
+            } else {
+              r = Math.round(tone * shade);
+              g = Math.round((tone - 34) * shade);
+              b = Math.round((tone - 66) * shade);
+            }
+          } else if (hitSurface === "back") {
+            const grad = 0.85 + 0.15 * (1 - (wy - floorY) / (ceilY - floorY));
+            r = Math.round(218 * grad);
+            g = Math.round(212 * grad);
+            b = Math.round(198 * grad);
+
+            if (wy < floorY + 0.12) {
+              r = 235; g = 232; b = 225;
+            } else if (wx > -0.85 && wx < 0.85 && wy > 0.05 && wy < 1.05) {
+              const frame = Math.abs(wx) > 0.78 || wy < 0.12 || wy > 0.98;
+              if (frame) {
+                r = 62; g = 52; b = 44;
+              } else {
+                const sky = (wy - 0.12) / 0.86;
+                r = Math.round(70 + 130 * (1 - sky));
+                g = Math.round(115 + 65 * sky);
+                b = Math.round(160 + 45 * sky);
+              }
+            }
+          } else if (hitSurface === "left") {
+            r = 188; g = 183; b = 172;
+            if (wz > -3.5 && wz < -2.1 && wy > -0.15 && wy < 1.15) {
+              const mullion = Math.abs(wz + 2.8) < 0.04 || Math.abs(wy - 0.5) < 0.03;
+              if (mullion) {
+                r = 45; g = 48; b = 54;
+              } else {
+                r = 175; g = 212; b = 235;
+              }
+            }
+          } else if (hitSurface === "right") {
+            r = 196; g = 190; b = 178;
+          } else {
+            r = 228; g = 228; b = 225;
+          }
+
+          const idx = (py * w + px) * 4;
+          rgbData.data[idx] = r;
+          rgbData.data[idx + 1] = g;
+          rgbData.data[idx + 2] = b;
+          rgbData.data[idx + 3] = 255;
+
+          const tNorm = (dist - minD) / (maxD - minD);
+          const gray = Math.round((1 - tNorm) * 255);
+          depthData.data[idx] = gray;
+          depthData.data[idx + 1] = gray;
+          depthData.data[idx + 2] = gray;
+          depthData.data[idx + 3] = 255;
+        }
+      }
+
+      rCtx.putImageData(rgbData, 0, 0);
+      dCtx.putImageData(depthData, 0, 0);
+
+      state.rgbCanvas = rgbCanvas;
+      state.depthCanvas = depthCanvas;
+      state.origDepthCanvas = null;
+      state.normalCanvas = null;
+      state.roomAlignQuat.identity();
+      roomGroup.quaternion.identity();
+      state.itemDefaultPos.set(0, floorY, -2.75);
+
+      switchRoomInputMode("rgbd");
+      syncDepthModeUi();
+      rebuildRoomFromRgbd();
+      ui.itemHeightSlider.value = "0.90";
+      ui.itemHeightVal.textContent = "0.90 m";
+      setProductInfo("");
+      state.gizmoVisible = true;
+      ui.toggleGizmoBtn.textContent = "Hide Gizmo";
+      attachLoadedItem(createDemoArmchair(), "Demo Armchair");
+      if (ui.staticModeToggle.checked) {
+        resetToPhotoView();
+      } else {
+        camera.fov = fovDeg;
+        camera.updateProjectionMatrix();
+        camera.position.set(0.45, 0.2, 0.65);
+        orbitControls.target.set(0, -0.25, -2.5);
+        unlockCameraLimits();
+      }
+      setStatus("Demo scene ready");
+    }
+
+    async function loadImageCanvasFromUrl(url) {
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`Failed to load ${url}: HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      c.getContext("2d").drawImage(bmp, 0, 0);
+      bmp.close();
+      return c;
+    }
+
+    async function loadOfficeExample(silentFallback = false) {
+      ui.officeDemoBtn.disabled = true;
+      setStatus("Loading office example...");
+      try {
+        const [rgbC, cleanDepthC, origDepthC, normC] = await Promise.all([
+          loadImageCanvasFromUrl("./demo_office/clean_rgb.jpg"),
+          loadImageCanvasFromUrl("./demo_office/clean_depth.jpg"),
+          loadImageCanvasFromUrl("./demo_office/orig_depth.jpg"),
+          loadImageCanvasFromUrl("./demo_office/normal_map.jpg")
+        ]);
+
+        state.rgbCanvas = rgbC;
+        state.depthCanvas = cleanDepthC;
+        state.origDepthCanvas = origDepthC;
+        state.normalCanvas = normC;
+
+        ui.depthMode.value = "nano_banana_3";
+        ui.fovSlider.value = "55";
+        ui.fovVal.textContent = "55°";
+        ui.nb3ScaleSlider.value = "13.0";
+        ui.nb3ScaleVal.textContent = "13.0 m";
+        ui.clipZSlider.value = "25";
+        ui.clipZVal.textContent = "25 m";
+        ui.invertDepth.checked = false;
+        ui.alignFloorToggle.checked = true;
+        ui.staticModeToggle.checked = true;
+        ui.cleanBackdropToggle.checked = true;
+
+        switchRoomInputMode("rgbd");
+        syncDepthModeUi();
+        rebuildRoomFromRgbd();
+        autoFrameRoomFromDepth();
+
+        const dW = state.depthCanvas.width;
+        const dH = state.depthCanvas.height;
+        const pxX = Math.round(0.46 * (dW - 1));
+        const pxY = Math.round(0.78 * (dH - 1));
+        const dCtx = state.depthCanvas.getContext("2d", { willReadFrequently: true });
+        const dPx = dCtx.getImageData(pxX, pxY, 1, 1).data;
+        const fovDeg = parseFloat(ui.fovSlider.value);
+        const nb3Scale = parseFloat(ui.nb3ScaleSlider.value);
+        const clipZ = parseFloat(ui.clipZSlider.value);
+        const dSample = decodeDepthSample(dPx[0], dPx[1], dPx[2], "nano_banana_3", false, 0.8, 8.0, nb3Scale, clipZ);
+        const fy = (dH / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+        const cx = (dW - 1) / 2;
+        const cy = (dH - 1) / 2;
+        const pCam = new THREE.Vector3(((pxX - cx) / fy) * dSample.z, -((pxY - cy) / fy) * dSample.z, -dSample.z);
+        const targetPos = pCam.clone().applyQuaternion(state.roomAlignQuat);
+
+        roomGroup.updateMatrixWorld(true);
+        const hitYs = [targetPos.y];
+        const footRaycaster = new THREE.Raycaster();
+        const downDir = new THREE.Vector3(0, -1, 0);
+        const sampleOffsets = [[0, 0]];
+        for (let aIdx = 0; aIdx < 8; aIdx++) {
+          const ang = (aIdx / 8) * Math.PI * 2;
+          sampleOffsets.push([Math.cos(ang) * 0.30, Math.sin(ang) * 0.30]);
+        }
+        for (const [ox, oz] of sampleOffsets) {
+          footRaycaster.set(new THREE.Vector3(targetPos.x + ox, targetPos.y + 1.0, targetPos.z + oz), downDir);
+          const hits = footRaycaster.intersectObjects(roomGroup.children, true);
+          for (const h of hits) {
+            if (Math.abs(h.point.y - targetPos.y) < 0.25) {
+              hitYs.push(h.point.y);
+              break;
+            }
+          }
+        }
+        targetPos.y = Math.max(...hitYs) + 0.015;
+
+        const gltf = await gltfLoader.loadAsync("./demo_office/ikea_armchair.glb");
+        state.itemDefaultPos.copy(targetPos);
+        const appliedH = attachLoadedItem(gltf.scene, "IKEA Armchair (Office Example)", { useNativeGlbScale: true });
+        itemPivot.position.copy(targetPos);
+        itemPivot.rotation.set(0, -0.35, 0);
+        state.gizmoVisible = false;
+        tcHelper.visible = false;
+        ui.toggleGizmoBtn.textContent = "Show Gizmo";
+        syncShadowPlane();
+        resetToPhotoView();
+        setProductInfo(`IKEA 40581921 — height ${appliedH.toFixed(2)} m [office_example]`, false);
+        setStatus("Office example ready");
+        if (!silentFallback) {
+          showToast("Office example loaded (drag or click Move/Rotate to adjust)");
+        }
+      } catch (err) {
+        console.warn("Office example fallback:", err);
+        if (silentFallback) {
+          setStatus("Demo scene ready");
+        } else {
+          setStatus("Office example unavailable");
+          showToast("Could not load ./demo_office/ assets (serve folder via HTTP)", true);
+        }
+      } finally {
+        ui.officeDemoBtn.disabled = false;
+      }
+    }
+
+    function switchRoomInputMode(mode) {
+      state.roomInputMode = mode;
+      ui.tabRgbdBtn.classList.toggle("active", mode === "rgbd");
+      ui.tabRoomGlbBtn.classList.toggle("active", mode === "glb");
+      ui.rgbdControls.classList.toggle("hidden", mode !== "rgbd");
+      ui.roomGlbControls.classList.toggle("hidden", mode !== "glb");
+      if (mode === "glb") unlockCameraLimits();
+    }
+
+    function setTransformMode(mode) {
+      transformControls.setMode(mode);
+      ui.modeTranslateBtn.classList.toggle("active", mode === "translate");
+      ui.modeRotateBtn.classList.toggle("active", mode === "rotate");
+      ui.modeScaleBtn.classList.toggle("active", mode === "scale");
+      state.gizmoVisible = true;
+      tcHelper.visible = true;
+      ui.toggleGizmoBtn.textContent = "Hide Gizmo";
+    }
+
+    function setClickToPlace(active) {
+      state.clickToPlace = active;
+      ui.placeModeBtn.classList.toggle("success-active", active);
+      ui.placeModeBtn.textContent = active
+        ? "Click on floor in 3D..."
+        : "Click Scene to Place";
+      canvas.style.cursor = active ? "crosshair" : "grab";
+    }
+
+    ui.tabRgbdBtn.addEventListener("click", () => switchRoomInputMode("rgbd"));
+    ui.tabRoomGlbBtn.addEventListener("click", () => switchRoomInputMode("glb"));
+
+    ui.rgbInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.rgbCanvas = await fileToCanvas(file);
+      if (state.depthCanvas) {
+        rebuildRoomFromRgbd();
+        autoFrameRoomFromDepth();
+        if (state.origDepthCanvas) autoPlaceFromOrigDepth();
+        setStatus("RGB-D scene updated");
+      } else {
+        showToast("Now upload the Depth Map");
+      }
+    });
+
+    ui.depthInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.depthCanvas = await fileToCanvas(file);
+      if (isColorDepthMap(state.depthCanvas) && ui.depthMode.value !== "nano_banana_3") {
+        ui.depthMode.value = "nano_banana_3";
+        showToast("Detected Nano Banana 3 color depth map");
+      }
+      syncDepthModeUi();
+      if (state.rgbCanvas) {
+        rebuildRoomFromRgbd();
+        autoFrameRoomFromDepth();
+        if (state.origDepthCanvas) autoPlaceFromOrigDepth();
+        setStatus("RGB-D scene updated");
+      } else {
+        showToast("Now upload the Clean RGB image");
+      }
+    });
+
+    ui.origDepthInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.origDepthCanvas = await fileToCanvas(file);
+      syncDepthModeUi();
+      if (state.depthCanvas) {
+        autoPlaceFromOrigDepth();
+      } else {
+        showToast("Upload the clean background depth map as well");
+      }
+    });
+
+    ui.normalInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.normalCanvas = await fileToCanvas(file);
+      computeAndApplyFloorAlignment();
+      if (state.depthCanvas && state.rgbCanvas) {
+        autoFrameRoomFromDepth();
+        if (state.origDepthCanvas) autoPlaceFromOrigDepth();
+      }
+      showToast("Floor horizon aligned from normal map");
+    });
+
+    ui.alignFloorToggle.addEventListener("change", () => {
+      computeAndApplyFloorAlignment();
+      if (state.origDepthCanvas && state.depthCanvas) {
+        autoPlaceFromOrigDepth();
+      } else if (state.depthCanvas && state.rgbCanvas) {
+        autoFrameRoomFromDepth();
+      }
+    });
+
+    ui.staticModeToggle.addEventListener("change", () => {
+      if (ui.staticModeToggle.checked) {
+        resetToPhotoView();
+        showToast("Static Photo Mode enabled (±3° max)");
+      } else {
+        unlockCameraLimits();
+        showToast("Free 3D orbit enabled");
+      }
+    });
+
+    ui.cleanBackdropToggle.addEventListener("change", () => {
+      if (state.roomInputMode === "rgbd") rebuildRoomFromRgbd();
+    });
+
+    ui.autoPlaceFromDiffBtn.addEventListener("click", () => {
+      autoPlaceFromOrigDepth();
+    });
+
+    ui.roomGlbInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadRoomGlbFile(file);
+    });
+
+    const rebuildInputs = [
+      [ui.fovSlider, ui.fovVal, (v) => `${v}°`],
+      [ui.nb3ScaleSlider, ui.nb3ScaleVal, (v) => `${parseFloat(v).toFixed(1)} m`],
+      [ui.clipZSlider, ui.clipZVal, (v) => `${v} m`],
+      [ui.minDepthSlider, ui.minDepthVal, (v) => `${parseFloat(v).toFixed(1)} m`],
+      [ui.maxDepthSlider, ui.maxDepthVal, (v) => `${parseFloat(v).toFixed(1)} m`],
+      [ui.tearSlider, ui.tearVal, (v) => parseFloat(v).toFixed(2)],
+      [ui.pointSizeSlider, ui.pointSizeVal, (v) => parseFloat(v).toFixed(3)]
+    ];
+
+    for (const [input, badge, fmt] of rebuildInputs) {
+      input.addEventListener("input", () => {
+        badge.textContent = fmt(input.value);
+        if (state.roomInputMode === "rgbd") {
+          rebuildRoomFromRgbd();
+          if (input === ui.fovSlider && ui.staticModeToggle.checked) {
+            camera.fov = parseFloat(ui.fovSlider.value);
+            camera.updateProjectionMatrix();
+          }
+        }
+      });
+    }
+
+    ui.depthMode.addEventListener("change", () => {
+      syncDepthModeUi();
+      rebuildRoomFromRgbd();
+    });
+    ui.invertDepth.addEventListener("change", rebuildRoomFromRgbd);
+    ui.gridRes.addEventListener("change", rebuildRoomFromRgbd);
+
+    ui.viewMeshBtn.addEventListener("click", () => {
+      state.viewMode = "mesh";
+      ui.viewMeshBtn.classList.add("active");
+      ui.viewPointsBtn.classList.remove("active");
+      ui.pointSizeField.classList.add("hidden");
+      rebuildRoomFromRgbd();
+    });
+
+    ui.viewPointsBtn.addEventListener("click", () => {
+      state.viewMode = "points";
+      ui.viewPointsBtn.classList.add("active");
+      ui.viewMeshBtn.classList.remove("active");
+      ui.pointSizeField.classList.remove("hidden");
+      rebuildRoomFromRgbd();
+    });
+
+    ui.itemGlbInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadItemFromFile(file);
+    });
+
+    ui.loadUrlBtn.addEventListener("click", () => {
+      loadItemFromUrl(ui.itemUrlInput.value.trim());
+    });
+
+    ui.itemUrlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadItemFromUrl(ui.itemUrlInput.value.trim());
+    });
+
+    ui.modeTranslateBtn.addEventListener("click", () => setTransformMode("translate"));
+    ui.modeRotateBtn.addEventListener("click", () => setTransformMode("rotate"));
+    ui.modeScaleBtn.addEventListener("click", () => setTransformMode("scale"));
+
+    ui.placeModeBtn.addEventListener("click", () => {
+      setClickToPlace(!state.clickToPlace);
+    });
+
+    ui.itemHeightSlider.addEventListener("input", () => {
+      const h = parseFloat(ui.itemHeightSlider.value);
+      ui.itemHeightVal.textContent = `${h.toFixed(2)} m`;
+      itemPivot.scale.setScalar(h);
+      syncShadowPlane();
+    });
+
+    ui.toggleGizmoBtn.addEventListener("click", () => {
+      state.gizmoVisible = !state.gizmoVisible;
+      tcHelper.visible = state.gizmoVisible;
+      ui.toggleGizmoBtn.textContent = state.gizmoVisible ? "Hide Gizmo" : "Show Gizmo";
+    });
+
+    ui.resetItemBtn.addEventListener("click", () => {
+      itemPivot.position.copy(state.itemDefaultPos);
+      itemPivot.rotation.set(0, 0.35, 0);
+      syncShadowPlane();
+    });
+
+    ui.lightAzSlider.addEventListener("input", () => {
+      ui.lightAzVal.textContent = `${ui.lightAzSlider.value}°`;
+      updateDirectionalLight();
+    });
+
+    ui.lightElSlider.addEventListener("input", () => {
+      ui.lightElVal.textContent = `${ui.lightElSlider.value}°`;
+      updateDirectionalLight();
+    });
+
+    ui.shadowOpacitySlider.addEventListener("input", () => {
+      const op = parseFloat(ui.shadowOpacitySlider.value);
+      ui.shadowOpacityVal.textContent = op.toFixed(2);
+      shadowPlane.material.opacity = op;
+    });
+
+    ui.shadowCatcherToggle.addEventListener("change", () => {
+      shadowPlane.visible = ui.shadowCatcherToggle.checked;
+    });
+
+    ui.officeDemoBtn.addEventListener("click", () => {
+      loadOfficeExample(false);
+    });
+
+    ui.demoBtn.addEventListener("click", () => {
+      loadDemoScene();
+      showToast("Demo scene restored");
+    });
+
+    ui.photoViewBtn.addEventListener("click", () => {
+      resetToPhotoView();
+    });
+
+    ui.exportPngBtn.addEventListener("click", () => {
+      const prevVis = tcHelper.visible;
+      tcHelper.visible = false;
+      renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL("image/png");
+      tcHelper.visible = prevVis;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "3d-room-preview.png";
+      a.click();
+      showToast("Preview exported as PNG");
+    });
+
+    ui.openSidebarBtn.addEventListener("click", () => sidebar.classList.add("open"));
+    ui.closeSidebarBtn.addEventListener("click", () => sidebar.classList.remove("open"));
+
+    canvas.addEventListener("pointerdown", (e) => {
+      state.pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      if (!state.clickToPlace || !state.pointerDownPos) return;
+      const dx = e.clientX - state.pointerDownPos.x;
+      const dy = e.clientY - state.pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 6) return;
+
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(roomGroup.children, true);
+      if (hits.length > 0) {
+        itemPivot.position.copy(hits[0].point);
+        syncShadowPlane();
+        setClickToPlace(false);
+        showToast("Object moved to selected surface point");
+      } else {
+        showToast("No 3D surface point found there", true);
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "w") setTransformMode("translate");
+      else if (key === "e") setTransformMode("rotate");
+      else if (key === "r") setTransformMode("scale");
+      else if (key === "escape" && state.clickToPlace) setClickToPlace(false);
+    });
+
+    viewportWrap.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add("active");
+    });
+
+    viewportWrap.addEventListener("dragleave", (e) => {
+      if (!viewportWrap.contains(e.relatedTarget)) {
+        dropOverlay.classList.remove("active");
+      }
+    });
+
+    viewportWrap.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove("active");
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".glb") || lower.endsWith(".gltf")) {
+        loadItemFromFile(file);
+      } else {
+        showToast("Only .glb and .gltf files are supported", true);
+      }
+    });
+
+    async function probeServer() {
+      if (!window.location.protocol.startsWith("http")) return;
+      try {
+        const resp = await fetch("/api/health");
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.ok) state.serverAvailable = true;
+        }
+      } catch {
+      }
+    }
+
+    probeServer();
+    loadDemoScene();
+    if (window.location.protocol.startsWith("http")) {
+      loadOfficeExample(true);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      orbitControls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
